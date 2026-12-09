@@ -1,5 +1,9 @@
 # Change Log
 
+## 2.0.0+26.4
+
+- Add support for 26.4
+
 ## 2.0.0+26.3
 
 - Add support for 26.3

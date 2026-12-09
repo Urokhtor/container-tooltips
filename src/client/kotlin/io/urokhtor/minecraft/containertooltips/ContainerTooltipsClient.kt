@@ -117,7 +117,7 @@ object ContainerTooltipsClient : ClientModInitializer {
     }
 
     private fun registerRenderingHook() {
-        HudElementRegistry.addLast(tooltipIdentifier) { guiGraphics, _ ->
+        HudElementRegistry.addLast(tooltipIdentifier) { guiGraphics ->
             CurrentContainerContext.get()?.let { container ->
                 if (tooltipIsDisabled() || screenOpen) {
                     return@let

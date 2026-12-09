@@ -3,8 +3,8 @@ package io.urokhtor.minecraft.containertooltips.rendering
 import io.urokhtor.minecraft.containertooltips.Container
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.util.CommonColors
 import kotlin.math.roundToInt
 
@@ -38,7 +38,7 @@ class ContainerTooltip {
                     val xOffset = x + itemIndex * ITEM_SIZE_X + TOOLTIP_BACKGROUND_PADDING
                     val yOffset = backgroundTextureYStart + stackIndex * ITEM_SIZE_Y + TOOLTIP_BACKGROUND_PADDING
                     guiGraphics.blitSprite(
-                        RenderPipelines.GUI_TEXTURED,
+                        GuiPipeline.TEXTURED,
                         SLOT_TEXTURE,
                         xOffset,
                         yOffset,
