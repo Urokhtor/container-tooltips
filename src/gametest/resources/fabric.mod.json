@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "container-tooltips-gametest",
+	"version": "1.0.0",
+	"name": "Container Tooltips Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"io.urokhtor.minecraft.containertooltips.gametest.InventoryRequestHandlerGameTest"
+		],
+		"fabric-client-gametest": [
+			"io.urokhtor.minecraft.containertooltips.gametest.ContainerTooltipClientGameTest"
+		]
+	},
+	"depends": {
+		"container-tooltips": "*"
+	}
+}

@@ -23,6 +23,15 @@ loom {
 
 }
 
+fabricApi {
+	// Server tests run as part of `build`, client tests with `runClientGameTest`.
+	configureTests {
+		createSourceSet = true
+		modId = "container-tooltips-gametest"
+		eula = true // Accepts the Minecraft EULA for the test server
+	}
+}
+
 repositories {
 	maven { url "https://maven.shedaniel.me/" }
 	maven { url "https://maven.terraformersmc.com/releases/" }
