@@ -1,5 +1,9 @@
 # Change Log
 
+## 2.0.1+26.4.1
+
+- Fix tooltip staying hidden after a screen is closed by another mod or the server
+
 ## 2.0.0+26.4.1
 
 - Add support for 26.4.1
