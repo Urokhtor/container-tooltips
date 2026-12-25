@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.gametest.framework.GameTestHelper
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.Container
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.GameType
@@ -25,140 +24,149 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables
 class InventoryRequestHandlerGameTest {
 
     private val position = BlockPos(1, 1, 1)
+    private val diamonds get() = ItemStack(Items.DIAMOND, 3)
+    private val apples get() = ItemStack(Items.APPLE, 7)
 
     @GameTest
-    fun chest(helper: GameTestHelper) = verifyContainer(helper, Blocks.CHEST, 27)
+    fun chest(helper: GameTestHelper) = helper.verifyContainer(Blocks.CHEST, size = 27)
 
     @GameTest
-    fun trappedChest(helper: GameTestHelper) = verifyContainer(helper, Blocks.TRAPPED_CHEST, 27)
+    fun trappedChest(helper: GameTestHelper) = helper.verifyContainer(Blocks.TRAPPED_CHEST, size = 27)
 
     @GameTest
-    fun barrel(helper: GameTestHelper) = verifyContainer(helper, Blocks.BARREL, 27)
+    fun barrel(helper: GameTestHelper) = helper.verifyContainer(Blocks.BARREL, size = 27)
 
     @GameTest
-    fun shulkerBox(helper: GameTestHelper) = verifyContainer(helper, Blocks.SHULKER_BOX, 27)
+    fun shulkerBox(helper: GameTestHelper) = helper.verifyContainer(Blocks.SHULKER_BOX, size = 27)
 
     @GameTest
-    fun hopper(helper: GameTestHelper) = verifyContainer(helper, Blocks.HOPPER, 5)
+    fun hopper(helper: GameTestHelper) = helper.verifyContainer(Blocks.HOPPER, size = 5)
 
     @GameTest
-    fun dispenser(helper: GameTestHelper) = verifyContainer(helper, Blocks.DISPENSER, 9)
+    fun dispenser(helper: GameTestHelper) = helper.verifyContainer(Blocks.DISPENSER, size = 9)
 
     @GameTest
-    fun dropper(helper: GameTestHelper) = verifyContainer(helper, Blocks.DROPPER, 9)
+    fun dropper(helper: GameTestHelper) = helper.verifyContainer(Blocks.DROPPER, size = 9)
 
     @GameTest
-    fun crafter(helper: GameTestHelper) = verifyContainer(helper, Blocks.CRAFTER, 9)
+    fun crafter(helper: GameTestHelper) = helper.verifyContainer(Blocks.CRAFTER, size = 9)
 
     @GameTest
-    fun furnace(helper: GameTestHelper) = verifyContainer(helper, Blocks.FURNACE, 3)
+    fun furnace(helper: GameTestHelper) = helper.verifyContainer(Blocks.FURNACE, size = 3)
 
     @GameTest
-    fun blastFurnace(helper: GameTestHelper) = verifyContainer(helper, Blocks.BLAST_FURNACE, 3)
+    fun blastFurnace(helper: GameTestHelper) = helper.verifyContainer(Blocks.BLAST_FURNACE, size = 3)
 
     @GameTest
-    fun smoker(helper: GameTestHelper) = verifyContainer(helper, Blocks.SMOKER, 3)
+    fun smoker(helper: GameTestHelper) = helper.verifyContainer(Blocks.SMOKER, size = 3)
 
-    /** Both halves must return the contents of the whole chest. */
     @GameTest
-    fun doubleChest(helper: GameTestHelper) {
-        val otherPosition = position.east()
+    fun bothHalvesOfDoubleChestShowWholeChest(helper: GameTestHelper) = with(helper) {
+        val left = position
+        val right = position.east()
+        placeDoubleChest(left, right)
+        putItem(left, slot = 0, diamonds)
+        putItem(right, slot = 26, apples)
+
+        val player = createPlayer()
+
+        // The right half's slots come first, as in the chest screen.
+        listOf(left, right).forEach { half ->
+            assertContents(requestInventory(player, half), size = 54, 26 to apples, 27 to diamonds)
+        }
+        succeed()
+    }
+
+    @GameTest
+    fun enderChestShowsPlayersOwnItems(helper: GameTestHelper) = with(helper) {
+        setBlock(position, Blocks.ENDER_CHEST)
+        val player = createPlayer()
+        player.enderChestInventory.setItem(4, diamonds)
+
+        val response = requestInventory(player, position)
+
+        assertContents(response, size = 27, 4 to diamonds)
+        succeed()
+    }
+
+    @GameTest
+    fun unopenedLootChestIsHidden(helper: GameTestHelper) = helper.verifyLootIsHidden(Blocks.CHEST)
+
+    @GameTest
+    fun unopenedLootBarrelIsHidden(helper: GameTestHelper) = helper.verifyLootIsHidden(Blocks.BARREL)
+
+    @GameTest
+    fun blockWithoutInventoryIsIgnored(helper: GameTestHelper) = with(helper) {
+        setBlock(position, Blocks.STONE)
+
+        val response = requestInventory(createPlayer(), position)
+
+        assertTrue(response == null, "Expected no response for stone")
+        succeed()
+    }
+
+    // Verifications shared by several container types
+
+    private fun GameTestHelper.verifyContainer(block: Block, size: Int) {
+        val lastSlot = size - 1
+        setBlock(position, block)
+        putItem(position, slot = 0, diamonds)
+        putItem(position, slot = lastSlot, apples)
+
+        val response = requestInventory(createPlayer(), position)
+
+        assertContents(response, size, 0 to diamonds, lastSlot to apples)
+        assertValueEqual(response!!.name, containerAt(position).displayName.string, "container name")
+        succeed()
+    }
+
+    private fun GameTestHelper.verifyLootIsHidden(block: Block) {
+        setBlock(position, block)
+        val container = getBlockEntity(position, RandomizableContainerBlockEntity::class.java)
+        container.setLootTable(BuiltInLootTables.SIMPLE_DUNGEON)
+
+        val response = requestInventory(createPlayer(), position)
+
+        assertTrue(response == null, "Unopened loot must not be sent")
+        assertTrue(container.lootTable != null, "Looking at a container must not generate its loot")
+        succeed()
+    }
+
+    // Setup
+
+    private fun GameTestHelper.placeDoubleChest(left: BlockPos, right: BlockPos) {
         val chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH)
-        helper.setBlock(position, chest.setValue(ChestBlock.TYPE, ChestType.LEFT))
-        helper.setBlock(otherPosition, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT))
-        container(helper, position).setItem(0, ItemStack(Items.DIAMOND, 3))
-        container(helper, otherPosition).setItem(26, ItemStack(Items.APPLE, 7))
-
-        val player = createPlayer(helper)
-        listOf(position, otherPosition).forEach { half ->
-            // The right half's slots come first, as in the chest screen.
-            verifyResponse(
-                helper, request(helper, player, half), 54,
-                mapOf(26 to ItemStack(Items.APPLE, 7), 27 to ItemStack(Items.DIAMOND, 3))
-            )
-        }
-        helper.succeed()
+        setBlock(left, chest.setValue(ChestBlock.TYPE, ChestType.LEFT))
+        setBlock(right, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT))
     }
 
-    /** Ender chest contents belong to the player and not to the block. */
-    @GameTest
-    fun enderChest(helper: GameTestHelper) {
-        helper.setBlock(position, Blocks.ENDER_CHEST)
+    private fun GameTestHelper.putItem(position: BlockPos, slot: Int, item: ItemStack) =
+        containerAt(position).setItem(slot, item)
 
-        val player = createPlayer(helper)
-        player.enderChestInventory.setItem(4, ItemStack(Items.DIAMOND, 3))
-        verifyResponse(
-            helper, request(helper, player, position), 27, mapOf(4 to ItemStack(Items.DIAMOND, 3))
-        )
-        helper.succeed()
-    }
+    private fun GameTestHelper.containerAt(position: BlockPos) =
+        getBlockEntity(position, BaseContainerBlockEntity::class.java)
 
-    @GameTest
-    fun unopenedLootChestIsHidden(helper: GameTestHelper) = verifyLootIsHidden(helper, Blocks.CHEST)
+    private fun GameTestHelper.createPlayer() = makeMockServerPlayer(GameType.SURVIVAL) as ServerPlayer
 
-    @GameTest
-    fun unopenedLootBarrelIsHidden(helper: GameTestHelper) = verifyLootIsHidden(helper, Blocks.BARREL)
+    // Request and response
 
-    @GameTest
-    fun blockWithoutInventoryIsIgnored(helper: GameTestHelper) {
-        helper.setBlock(position, Blocks.STONE)
+    private fun GameTestHelper.requestInventory(player: ServerPlayer, position: BlockPos) =
+        InventoryRequestHandler().createResponse(player, absolutePos(position))
 
-        val player = createPlayer(helper)
-        helper.assertTrue(request(helper, player, position) == null, "Expected no response for stone")
-        helper.succeed()
-    }
-
-    private fun verifyContainer(helper: GameTestHelper, block: Block, expectedSize: Int) {
-        helper.setBlock(position, block)
-        val lastSlot = expectedSize - 1
-        container(helper, position).apply {
-            setItem(0, ItemStack(Items.DIAMOND, 3))
-            setItem(lastSlot, ItemStack(Items.APPLE, 7))
-        }
-
-        val player = createPlayer(helper)
-        val response = request(helper, player, position)
-        verifyResponse(
-            helper, response, expectedSize,
-            mapOf(0 to ItemStack(Items.DIAMOND, 3), lastSlot to ItemStack(Items.APPLE, 7))
-        )
-        val expectedName = helper.getBlockEntity(position, BaseContainerBlockEntity::class.java).displayName.string
-        helper.assertValueEqual(response!!.name, expectedName, "container name")
-        helper.succeed()
-    }
-
-    private fun verifyLootIsHidden(helper: GameTestHelper, block: Block) {
-        helper.setBlock(position, block)
-        val blockEntity = helper.getBlockEntity(position, RandomizableContainerBlockEntity::class.java)
-        blockEntity.setLootTable(BuiltInLootTables.SIMPLE_DUNGEON)
-
-        val player = createPlayer(helper)
-        helper.assertTrue(request(helper, player, position) == null, "Unopened loot must not be sent")
-        helper.assertTrue(blockEntity.lootTable != null, "Looking at a container must not generate its loot")
-        helper.succeed()
-    }
-
-    private fun verifyResponse(
-        helper: GameTestHelper,
+    /** Slots that are not listed in [expectedItems] must be empty. */
+    private fun GameTestHelper.assertContents(
         response: InventoryResponsePayload?,
-        expectedSize: Int,
-        expectedItems: Map<Int, ItemStack>
+        size: Int,
+        vararg expectedItems: Pair<Int, ItemStack>
     ) {
-        helper.assertTrue(response != null, "Expected a response")
-        helper.assertValueEqual(response!!.maxSize, expectedSize, "maximum size")
-        helper.assertValueEqual(response.items.size, expectedSize, "number of slots")
+        assertTrue(response != null, "Expected a response")
+        assertValueEqual(response!!.maxSize, size, "maximum size")
+        assertValueEqual(response.items.size, size, "number of slots")
+
+        val expectedBySlot = expectedItems.toMap()
         response.items.forEachIndexed { slot, actual ->
-            val expected = expectedItems[slot] ?: ItemStack.EMPTY
-            helper.assertTrue(ItemStack.matches(expected, actual), "Slot $slot: expected $expected but was $actual")
+            val expected = expectedBySlot[slot] ?: ItemStack.EMPTY
+            assertTrue(ItemStack.matches(expected, actual), "Slot $slot: expected $expected but was $actual")
         }
     }
-
-    private fun container(helper: GameTestHelper, position: BlockPos): Container =
-        helper.getBlockEntity(position, BaseContainerBlockEntity::class.java)
-
-    private fun request(helper: GameTestHelper, player: ServerPlayer, position: BlockPos) =
-        InventoryRequestHandler().createResponse(player, helper.absolutePos(position))
-
-    private fun createPlayer(helper: GameTestHelper) =
-        helper.makeMockServerPlayer(GameType.SURVIVAL) as ServerPlayer
 }
