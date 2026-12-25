@@ -3,10 +3,7 @@
   "package": "io.urokhtor.minecraft.containertooltips.mixin.client",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "ChatHudMixin",
-    "MinecraftMixin",
-    "PlayerRayCastClientMixin",
-    "ScreenMixin"
+    "PlayerRayCastClientMixin"
   ],
   "injectors": {
     "defaultRequire": 1

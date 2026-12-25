@@ -9,8 +9,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext
 import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.block.Block
@@ -89,6 +91,22 @@ class ContainerTooltipClientGameTest : FabricClientGameTest {
             context.waitFor { it.gui.screen() is AbstractContainerScreen<*> }
             closeScreen(context)
             assertShown(context, shown, "inventory-closed")
+
+            // Other mods, such as ItemSwapper, close their screens without calling onClose.
+            context.setScreen { object : Screen(Component.literal("Screen from another mod")) {} }
+            assertHidden(context, shown, "mod-screen-open")
+            context.runOnClient<RuntimeException> { it.gui.setScreen(null) }
+            assertShown(context, shown, "mod-screen-closed")
+
+            // The server can also close a screen, for example when an open container is broken.
+            world.server.runOnServer<RuntimeException> {
+                val container = world.connection.serverLevel.getBlockEntity(chest) as BaseContainerBlockEntity
+                world.connection.serverPlayer.openMenu(container)
+            }
+            context.waitFor { it.gui.screen() is AbstractContainerScreen<*> }
+            world.server.runOnServer<RuntimeException> { world.connection.serverPlayer.closeContainer() }
+            context.waitFor { it.gui.screen() == null }
+            assertShown(context, shown, "screen-closed-by-server")
 
             // Looking at an empty container replaces the contents.
             context.input.lookAt(emptyBarrel)

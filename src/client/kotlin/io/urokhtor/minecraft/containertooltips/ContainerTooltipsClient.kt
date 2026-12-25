@@ -29,12 +29,10 @@ object ContainerTooltipsClient : ClientModInitializer {
     private val emptyContainerTooltip = EmptyContainerTooltip()
     private lateinit var configuration: Configuration
     private val tooltipIdentifier = Identifier.fromNamespaceAndPath("container-tooltips", "tooltip")
-    private var screenOpen = false
 
     override fun onInitializeClient() {
         registerConfigurationIntegration()
         registerMessageListeners()
-        registerEventListeners()
         registerRenderingHook()
     }
 
@@ -107,23 +105,14 @@ object ContainerTooltipsClient : ClientModInitializer {
         }
     }
 
-    private fun registerEventListeners() {
-        SCREEN_OPENED.register {
-            screenOpen = true
-        }
-        SCREEN_CLOSED.register {
-            screenOpen = false
-        }
-    }
-
     private fun registerRenderingHook() {
         HudElementRegistry.addLast(tooltipIdentifier) { guiGraphics ->
             CurrentContainerContext.get()?.let { container ->
-                if (tooltipIsDisabled() || screenOpen) {
+                val client = Minecraft.getInstance()
+
+                if (tooltipIsDisabled() || client.gui.screen() != null) {
                     return@let
                 }
-
-                val client = Minecraft.getInstance()
 
                 if (container.isEmpty()) {
                     emptyContainerTooltip.render(
