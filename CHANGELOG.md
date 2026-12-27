@@ -1,5 +1,9 @@
 # Change Log
 
+## 2.0.2+26.4.1
+
+- Give the mod new icon
+
 ## 2.0.1+26.4.1
 
 - Fix tooltip staying hidden after a screen is closed by another mod or the server
